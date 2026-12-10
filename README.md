@@ -94,9 +94,9 @@ engine is doing right now (for example *Discharging to zero on the meter*).
 
 | Mode | What the battery does |
 |---|---|
-| **Standby** | Nothing. Control is released; the battery is left alone. |
+| **Standby** | Nothing. Control is released and the battery sits idle at 0 W (with *HEMS Managed* off it has no program of its own). |
 | **Manual** | Holds the **Manual power** value. Positive = discharge, negative = charge. |
-| **Zero on the meter** | Discharges when the house imports more than *Start discharging at*, charges when it exports more than *Start charging at*, and balances the meter to the margins. |
+| **Zero on the meter** | Self-consumption: discharges when the house imports more than *Start discharging at*, charges when it exports more than *Start charging at*, and balances the meter to the margins. |
 | **Dynamic NOM** | Charges from the grid in the cheapest periods (once per cheap block, again only after the SOC dropped 10 % below the maximum), otherwise zero on the meter. Charging requires the *Spread NOM* to be at least *Minimum spread*. |
 | **Dynamic NOM (expensive only)** | Charges in cheap periods; discharges to zero on the meter only during expensive periods; absorbs surplus any time. Idle otherwise. |
 | **Dynamic trading** | Charges at full power in cheap periods, discharges at full power in expensive periods. Idle in between. |
