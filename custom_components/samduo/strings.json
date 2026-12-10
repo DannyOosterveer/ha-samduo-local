@@ -52,7 +52,7 @@
         "data_description": {
           "host": "IP address or hostname of the battery",
           "port": "TCP port of the Open API (default 3335)",
-          "grid_power_entity": "Power at the meter in watts: positive = importing, negative = exporting. Needed for every zero-on-the-meter mode. A HomeWizard P1 or any fast-updating P1/CT sensor works.",
+          "grid_power_entity": "Power at the meter in watts: positive = importing, negative = exporting. Needed for every zero-on-the-meter mode. A HomeWizard P1 or any fast-updating P1/CT sensor works; only sensors with device class 'power' are listed.",
           "price_entity": "A sensor with today's (and tomorrow's) prices in its attributes, such as Nordpool, ENTSO-e or EnergyZero. Needed for the dynamic modes.",
           "capacity_kwh": "Used for the available/needed energy and remaining time sensors",
           "poll_interval": "How often the battery is read and the strategy runs (default 5)",
@@ -186,11 +186,11 @@
     },
     "missing_grid_sensor": {
       "title": "{device_name} needs a grid power sensor",
-      "description": "The selected mode balances the battery against the meter, but no grid power sensor is configured. Open the integration options and choose the sensor that reports your P1 power in watts (positive = import, negative = export)."
+      "description": "The selected mode balances the battery against the meter, but no grid power sensor is configured. Open the [SAMDUO Nex integration page](/config/integrations/integration/samduo), click the gear icon of the entry and choose the sensor that reports your P1 power in watts (positive = import, negative = export). Only sensors with device class 'power' are listed."
     },
     "missing_price_sensor": {
       "title": "{device_name} needs an energy price sensor",
-      "description": "The selected mode uses dynamic energy prices, but no price sensor is configured. Open the integration options and choose a Nordpool, ENTSO-e or EnergyZero price sensor."
+      "description": "The selected mode uses dynamic energy prices, but no price sensor is configured. Open the [SAMDUO Nex integration page](/config/integrations/integration/samduo), click the gear icon of the entry and choose a Nordpool, ENTSO-e or EnergyZero price sensor."
     }
   },
   "exceptions": {

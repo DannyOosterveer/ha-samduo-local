@@ -9,6 +9,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.core import callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
@@ -154,6 +155,12 @@ class SamduoOptionsFlow(OptionsFlow):
             return self.async_create_entry(title="", data=options)
 
         data, options = entry.data, entry.options
+        # The battery's own power sensors must never feed the strategy back
+        # into itself, so they are kept out of the pickers.
+        own_entities = [
+            reg_entry.entity_id
+            for reg_entry in er.async_entries_for_config_entry(er.async_get(self.hass), entry.entry_id)
+        ]
         default_capacity = options.get(
             CONF_CAPACITY_KWH, MODEL_CAPACITY_KWH.get(data.get(CONF_MODEL, ""), DEFAULT_CAPACITY_KWH)
         )
@@ -165,12 +172,16 @@ class SamduoOptionsFlow(OptionsFlow):
                     CONF_GRID_POWER_ENTITY,
                     description={"suggested_value": options.get(CONF_GRID_POWER_ENTITY) or None},
                 ): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain="sensor", device_class="power", multiple=False)
+                    selector.EntitySelectorConfig(
+                        domain="sensor", device_class="power", exclude_entities=own_entities, multiple=False
+                    )
                 ),
                 vol.Optional(
                     CONF_PRICE_ENTITY,
                     description={"suggested_value": options.get(CONF_PRICE_ENTITY) or None},
-                ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", multiple=False)),
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="sensor", exclude_entities=own_entities, multiple=False)
+                ),
                 vol.Required(CONF_CAPACITY_KWH, default=default_capacity): vol.All(
                     vol.Coerce(float), vol.Range(min=0.5, max=100)
                 ),

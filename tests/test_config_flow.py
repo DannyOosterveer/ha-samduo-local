@@ -129,3 +129,16 @@ async def test_options_flow(hass: HomeAssistant, setup_integration: MockConfigEn
     assert entry.options[CONF_PRICE_ENTITY] == ""
     assert entry.options[CONF_CAPACITY_KWH] == 12.0
     assert entry.runtime_data.capacity_kwh == 12.0
+
+
+async def test_options_flow_excludes_own_entities(hass: HomeAssistant, setup_integration: MockConfigEntry) -> None:
+    """The battery's own power sensors must not be offered as grid or price sensor."""
+    result = await hass.config_entries.options.async_init(setup_integration.entry_id)
+    schema = result["data_schema"].schema
+    selectors = {str(key): value for key, value in schema.items() if key in (CONF_GRID_POWER_ENTITY, CONF_PRICE_ENTITY)}
+    assert set(selectors) == {CONF_GRID_POWER_ENTITY, CONF_PRICE_ENTITY}
+    for sel in selectors.values():
+        excluded = sel.config["exclude_entities"]
+        assert "sensor.samduo_grid_power" in excluded
+        assert "sensor.samduo_battery_power" in excluded
+        assert "sensor.other_p1" not in excluded

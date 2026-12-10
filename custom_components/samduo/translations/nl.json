@@ -52,7 +52,7 @@
         "data_description": {
           "host": "IP-adres of hostnaam van de batterij",
           "port": "TCP-poort van de Open API (standaard 3335)",
-          "grid_power_entity": "Vermogen op de meter in watt: positief = afname, negatief = teruglevering. Nodig voor elke nul-op-de-meter-modus. Een HomeWizard P1 of een andere snelle P1/CT-sensor werkt.",
+          "grid_power_entity": "Vermogen op de meter in watt: positief = afname, negatief = teruglevering. Nodig voor elke nul-op-de-meter-modus. Een HomeWizard P1 of een andere snelle P1/CT-sensor werkt; alleen sensoren met device class 'power' staan in de lijst.",
           "price_entity": "Een sensor met de prijzen van vandaag (en morgen) in de attributen, zoals Nordpool, ENTSO-e of EnergyZero. Nodig voor de dynamische modi.",
           "capacity_kwh": "Gebruikt voor de sensoren beschikbare/benodigde energie en resterende tijd",
           "poll_interval": "Hoe vaak de batterij wordt uitgelezen en de strategie draait (standaard 5)",
@@ -186,11 +186,11 @@
     },
     "missing_grid_sensor": {
       "title": "{device_name} heeft een netvermogen-sensor nodig",
-      "description": "De gekozen modus balanceert de batterij op de meter, maar er is geen netvermogen-sensor ingesteld. Open de opties van de integratie en kies de sensor die je P1-vermogen in watt geeft (positief = afname, negatief = teruglevering)."
+      "description": "De gekozen modus balanceert de batterij op de meter, maar er is geen netvermogen-sensor ingesteld. Open de [integratiepagina van SAMDUO Nex](/config/integrations/integration/samduo), klik op het tandwiel van de koppeling en kies de sensor die je P1-vermogen in watt geeft (positief = afname, negatief = teruglevering). Alleen sensoren met device class 'power' staan in de lijst."
     },
     "missing_price_sensor": {
       "title": "{device_name} heeft een energieprijs-sensor nodig",
-      "description": "De gekozen modus gebruikt dynamische energieprijzen, maar er is geen prijssensor ingesteld. Open de opties van de integratie en kies een Nordpool-, ENTSO-e- of EnergyZero-prijssensor."
+      "description": "De gekozen modus gebruikt dynamische energieprijzen, maar er is geen prijssensor ingesteld. Open de [integratiepagina van SAMDUO Nex](/config/integrations/integration/samduo), klik op het tandwiel van de koppeling en kies een Nordpool-, ENTSO-e- of EnergyZero-prijssensor."
     }
   },
   "exceptions": {

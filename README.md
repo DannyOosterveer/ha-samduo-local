@@ -71,11 +71,13 @@ Batteries on the LAN are discovered automatically (mDNS) and show up under
 name; the name becomes the prefix of all entity ids (`Samduo` → `sensor.samduo_…`).
 Manual setup by IP address is available as a fallback.
 
-Then open **Configure** on the integration and pick:
+The setup flow only asks for the battery itself. The helper sensors come next: go to
+**Settings → Devices & services → SAMDUO Nex**, click the **gear icon** of the entry
+(the options) and pick:
 
 | Option | What it is for |
 |---|---|
-| Grid power sensor (P1) | Needed for every zero-on-the-meter mode |
+| Grid power sensor (P1) | Needed for every zero-on-the-meter mode. Only sensors with device class `power` are listed |
 | Energy price sensor | Needed for the dynamic modes |
 | Battery capacity | Available/needed energy and remaining-time sensors (default 6 kWh) |
 | Poll interval | How often the battery is read and the strategy runs (default 5 s) |
