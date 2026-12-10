@@ -7,9 +7,10 @@ import logging
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import translation
 
 from .client import SamduoClient
-from .const import CONF_SERIAL
+from .const import CONF_SERIAL, DOMAIN
 from .coordinator import SamduoConfigEntry, SamduoCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -37,6 +38,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SamduoConfigEntry) -> bo
     coordinator = SamduoCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    coordinator.english_names = await translation.async_get_translations(hass, "en", "entity", {DOMAIN})
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await coordinator.async_start()

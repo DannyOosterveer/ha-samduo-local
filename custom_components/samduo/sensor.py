@@ -311,6 +311,7 @@ async def async_setup_entry(
 
 
 class SamduoSensor(SamduoEntity, SensorEntity):
+    platform_domain = "sensor"
     entity_description: SamduoSensorDescription
 
     def __init__(self, coordinator: SamduoCoordinator, description: SamduoSensorDescription) -> None:

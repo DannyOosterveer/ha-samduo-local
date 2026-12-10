@@ -156,6 +156,8 @@
       "discharge_start": { "name": "Ontladen starten bij" },
       "charge_margin": { "name": "Oplaadmarge" },
       "discharge_margin": { "name": "Ontlaadmarge" },
+      "control_gain": { "name": "Regelfactor" },
+      "direction_dwell": { "name": "Pauze bij richtingswissel" },
       "min_soc": { "name": "Minimaal laadpercentage" },
       "max_soc": { "name": "Maximaal laadpercentage" },
       "min_spread": { "name": "Minimale spread" },

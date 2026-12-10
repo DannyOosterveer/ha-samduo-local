@@ -112,12 +112,25 @@ it (in daylight, or whenever the house is exporting anyway).
 
 ### How zero on the meter works
 
-The first step towards a new target takes 75 % of the demand; from then on the
-setpoint is balanced every poll at 100 %. The *Discharge margin* makes the battery
-deliver a little more than the house needs (so the meter sits just below zero);
-the *Charge margin* leaves a little export on the meter while charging. A new
-direction starts only after a 10 s dwell, and only beyond the start thresholds,
-so meter noise does not make the battery flap.
+The first step towards a new target takes 75 % of the demand. From then on every
+poll corrects the setpoint by the *Control gain* times the error on the meter:
+at 1.0 the battery jumps straight to what the meter asks (the classic "balance at
+100 %"), at the default 0.5 it closes half the gap per poll. The lower value is
+there because a P1 reading always lags the battery a little (DSMR telegrams every
+1 or 10 s, plus the polling of the P1 integration); at 1.0 that lag turns into a
+sustained oscillation, at 0.5 it damps out within a few polls. Lower it further
+if your meter sensor is slow or filtered, raise it towards 1.0 if your meter is
+fast and you want a snappier response. In addition, a correction is only made on a
+meter reading that arrived *after* the previous setpoint was written; until then
+the setpoint is held.
+
+The *Discharge margin* makes the battery deliver a little more than the house
+needs (so the meter sits just below zero); the *Charge margin* leaves a little
+export on the meter while charging. A new direction starts only after the
+*Direction change delay* (default 10 s), and only beyond the start thresholds, so
+meter noise does not make the battery flap. Raise the delay and the thresholds if
+quickly switching loads make the battery swap between charging and discharging
+more often than you like.
 
 ### Dynamic prices
 
@@ -217,6 +230,8 @@ view; *Config* entities are the strategy settings and survive a restart.
 | `number.samduo_start_discharging_at` | 30 … 1000 W | 100 | Import at which NOM starts discharging |
 | `number.samduo_charge_margin` | 0 … 250 W | 50 | Export left on the meter while charging |
 | `number.samduo_discharge_margin` | −100 … 250 W | 5 | Extra power delivered while discharging |
+| `number.samduo_control_gain` | 0.2 … 1.0 | 0.5 | Fraction of the meter error corrected per poll while balancing |
+| `number.samduo_direction_change_delay` | 0 … 900 s | 10 | Minimum time between stopping one direction and starting the other |
 | `number.samduo_minimum_soc` | 5 … 50 % | 10 | Discharging stops here; SOC protection tops up to here |
 | `number.samduo_maximum_soc` | 50 … 100 % | 100 | Charging stops here |
 | `number.samduo_minimum_spread` | 0 … 500 % | 25 | Dynamic modes act only when the spread is at least this |
@@ -253,6 +268,17 @@ green, expensive red, hours gone by faded), and a health view. It needs the
 The entity ids assume the battery is named *Samduo*. If you chose another name,
 replace `samduo_` with your name.
 
+The entity ids are English in every Home Assistant language (the friendly names
+do follow your language), so the file works as it is. Only an install made with
+version 0.1.3 or earlier in a non-English Home Assistant has entity ids in that
+language; those are kept on update. For Dutch use
+[`dashboard/samduo_dashboard_nl.yaml`](dashboard/samduo_dashboard_nl.yaml), for
+another language render the file yourself:
+
+```bash
+python scripts/make_dashboard.py de > samduo_dashboard_de.yaml
+```
+
 ## Safety
 
 Every setpoint is written with a watchdog (default 90 s) and refreshed every
@@ -263,6 +289,23 @@ within the watchdog window; no stuck setpoints by design. **Release control**
 The zero-on-the-meter modes never steer blind: when the grid power sensor is
 unavailable, or has not reported for two minutes, the battery is set to 0 W until
 the sensor is back.
+
+### When Home Assistant and the battery lose each other
+
+With *HEMS Managed* off the battery does nothing on its own: it holds the last
+setpoint until the watchdog expires and then sits idle at 0 W, whatever the
+house is doing. The local Open API (V1.0) has no command to start the battery's
+own self-consumption program; that program only runs with *HEMS Managed* on, and
+then the battery ignores every command from Home Assistant. So there is no
+"steer while connected, self-consume when not" setting to offer; it is one or
+the other.
+
+What you can tune is how long a hiccup may last before the battery lets go:
+the **Control timeout** option (30 … 3600 s). With 90 s a Wi-Fi dropout of a
+minute goes unnoticed; with 600 s a ten-minute one does, at the price of the
+battery holding a possibly outdated setpoint that long. As soon as the link is
+back the integration resumes polling and refreshing, and takes control again
+without any action on your side.
 
 The protocol has no device-side validation, so charge and discharge commands are
 clamped to the **Max charge power** / **Max discharge power** settings (default

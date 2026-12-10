@@ -10,7 +10,7 @@ from homeassistant.components.number import (
     NumberMode,
     RestoreNumber,
 )
-from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfPower
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfPower, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -21,6 +21,8 @@ from .const import (
     SETTING_CHARGE_START,
     SETTING_CHEAP_PERIODS,
     SETTING_CHEAP_PERIODS_TOMORROW,
+    SETTING_CONTROL_GAIN,
+    SETTING_DIRECTION_DWELL,
     SETTING_DISCHARGE_MARGIN,
     SETTING_DISCHARGE_START,
     SETTING_EXPENSIVE_PERIODS,
@@ -116,6 +118,27 @@ DESCRIPTIONS: tuple[SamduoNumberDescription, ...] = (
         entity_category=EntityCategory.CONFIG,
     ),
     SamduoNumberDescription(
+        key=SETTING_CONTROL_GAIN,
+        native_min_value=0.2,
+        native_max_value=1.0,
+        native_step=0.05,
+        mode=NumberMode.BOX,
+        icon="mdi:tune-vertical-variant",
+        entity_category=EntityCategory.CONFIG,
+        integer=False,
+    ),
+    SamduoNumberDescription(
+        key=SETTING_DIRECTION_DWELL,
+        native_min_value=0,
+        native_max_value=900,
+        native_step=1,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        device_class=NumberDeviceClass.DURATION,
+        mode=NumberMode.BOX,
+        icon="mdi:timer-sand",
+        entity_category=EntityCategory.CONFIG,
+    ),
+    SamduoNumberDescription(
         key=SETTING_MIN_SOC,
         native_min_value=5,
         native_max_value=50,
@@ -203,6 +226,7 @@ async def async_setup_entry(
 
 
 class SamduoSettingNumber(SamduoEntity, RestoreNumber):
+    platform_domain = "number"
     """A strategy setting. The value lives in the coordinator; the entity is
     the user's handle on it and brings the last value back after a restart."""
 

@@ -19,6 +19,7 @@ async def async_setup_entry(
 
 
 class SamduoModeSelect(SamduoEntity, SelectEntity, RestoreEntity):
+    platform_domain = "select"
     _attr_icon = "mdi:battery-charging-wireless"
     _attr_options = [mode.value for mode in Mode]
 

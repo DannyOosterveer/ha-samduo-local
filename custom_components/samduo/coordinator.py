@@ -27,6 +27,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
+from homeassistant.util import slugify
 
 from . import prices as price_logic
 from .client import SamduoClient
@@ -63,6 +64,8 @@ from .const import (
     SETTING_CHARGE_START,
     SETTING_CHEAP_PERIODS,
     SETTING_CHEAP_PERIODS_TOMORROW,
+    SETTING_CONTROL_GAIN,
+    SETTING_DIRECTION_DWELL,
     SETTING_DISCHARGE_MARGIN,
     SETTING_DISCHARGE_START,
     SETTING_EXPENSIVE_PERIODS,
@@ -145,6 +148,13 @@ class SamduoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._commanded: int | None = None
         self._last_keepalive = 0.0
         self._setpoint_changed_at = 0.0
+        # Wall-clock time of the last setpoint write, compared with the grid
+        # sensor's last_reported so balancing never acts on a reading that
+        # predates the battery's reaction.
+        self._last_command_at: datetime | None = None
+        # English entity names, loaded at setup, so the object ids are the
+        # same in every Home Assistant language.
+        self.english_names: dict[str, str] = {}
         self._track_streak = 0
         self._track_since: float | None = None
         self.control_blocked = False
@@ -243,24 +253,33 @@ class SamduoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     # ── Derived values for the sensors ─────────────────────────────────────
 
-    def _grid_power(self) -> tuple[float | None, bool]:
-        """The grid power and whether it is fresh enough to steer on.
+    def object_id(self, platform: str, key: str) -> str | None:
+        """The English object id for an entity, e.g. ``samduo_battery_soc``."""
+        name = self.english_names.get(f"component.{DOMAIN}.entity.{platform}.{key}.name")
+        if not name:
+            return None
+        return slugify(f"{self.device_name} {name}")
+
+    def _grid_power(self) -> tuple[float | None, bool, bool]:
+        """The grid power, whether it is fresh enough to steer on, and
+        whether it was reported after the last setpoint write.
 
         Freshness comes from ``last_reported``, which moves every time the
         sensor writes its state, also when the value did not change; a
         sensor that stopped reporting is treated as gone.
         """
         if not self.grid_entity:
-            return None, False
+            return None, False, False
         state = self.hass.states.get(self.grid_entity)
         if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-            return None, False
+            return None, False, False
         try:
             value = float(state.state)
         except ValueError:
-            return None, False
+            return None, False, False
         age = (dt_util.utcnow() - state.last_reported).total_seconds()
-        return value, age < GRID_SENSOR_STALE_S
+        since_command = self._last_command_at is None or state.last_reported >= self._last_command_at
+        return value, age < GRID_SENSOR_STALE_S, since_command
 
     def _daytime(self) -> bool:
         """Two hours after sunrise until two hours before sunset."""
@@ -325,12 +344,13 @@ class SamduoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         }
 
     def _derive(self, data: dict[str, Any]) -> dict[str, Any]:
-        grid, grid_fresh = self._grid_power()
+        grid, grid_fresh, grid_since_command = self._grid_power()
         battery = data.get("battery_power")
         soc = data.get("battery_soc")
         derived: dict[str, Any] = {
             "grid_power": grid,
             "grid_available": grid is not None and grid_fresh,
+            "grid_reported_since_command": grid_since_command,
             "house_power": None if grid is None or battery is None else grid + battery,
             "mode": self.mode,
         }
@@ -370,6 +390,8 @@ class SamduoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             max_soc=float(s[SETTING_MAX_SOC]),
             min_spread=float(s[SETTING_MIN_SPREAD]),
             soc_protection=bool(s[SETTING_SOC_PROTECTION]),
+            gain=float(s[SETTING_CONTROL_GAIN]),
+            direction_dwell=float(s[SETTING_DIRECTION_DWELL]),
         )
 
     def _decide(self, data: dict[str, Any]) -> Decision:
@@ -378,6 +400,8 @@ class SamduoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             battery_power=data.get("battery_power"),
             grid_power=data.get("grid_power"),
             grid_available=bool(data.get("grid_available")),
+            grid_fresh=bool(data.get("grid_reported_since_command", True)),
+            commanded=self._commanded,
             daytime=self._daytime() if self.mode in P1_MODES else False,
         )
         prices = Prices(
@@ -574,6 +598,7 @@ class SamduoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._track_streak = 0
                 self._track_since = None
             self._commanded = power
+            self._last_command_at = dt_util.utcnow()
             self._last_keepalive = time.monotonic()
             self.async_update_listeners()
         return ok

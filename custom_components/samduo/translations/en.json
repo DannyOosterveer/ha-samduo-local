@@ -156,6 +156,8 @@
       "discharge_start": { "name": "Start discharging at" },
       "charge_margin": { "name": "Charge margin" },
       "discharge_margin": { "name": "Discharge margin" },
+      "control_gain": { "name": "Control gain" },
+      "direction_dwell": { "name": "Direction change delay" },
       "min_soc": { "name": "Minimum SOC" },
       "max_soc": { "name": "Maximum SOC" },
       "min_spread": { "name": "Minimum spread" },

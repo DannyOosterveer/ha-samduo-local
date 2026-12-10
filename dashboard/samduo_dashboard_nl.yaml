@@ -1,0 +1,613 @@
+# Generated from samduo_dashboard.yaml for a Home Assistant in 'nl'
+# (installs made before 0.1.4 have entity ids in the UI language).
+# Regenerate with: python scripts/make_dashboard.py nl
+# SAMDUO Nex plug-and-play dashboard
+#
+# Requires the apexcharts-card from HACS (https://github.com/RomRider/apexcharts-card).
+# Entity ids assume the battery is named "Samduo" (the default). If you gave it
+# another name, replace "samduo_" with your name, e.g. "garage_battery_".
+#
+# Settings -> Dashboards -> Add dashboard -> New dashboard from scratch -> open it
+# -> Edit -> Raw configuration editor -> paste this file -> Save.
+title: Samduo
+views:
+  - title: Battery
+    path: battery
+    icon: mdi:home-battery
+    type: sections
+    max_columns: 3
+    sections:
+      # ── Column 1: battery ─────────────────────────────────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: Battery
+            icon: mdi:home-battery
+            badges:
+              - type: entity
+                entity: sensor.samduo_laadpercentage
+              - type: entity
+                entity: sensor.samduo_batterijstatus
+                show_name: false
+              - type: entity
+                entity: sensor.samduo_beschikbare_energie
+                show_name: false
+          - type: tile
+            entity: select.samduo_modus
+            name: Mode
+            features:
+              - type: select-options
+            features_position: bottom
+          - type: tile
+            entity: sensor.samduo_strategie
+            name: Strategy
+            icon: mdi:brain
+            color: primary
+          - type: horizontal-stack
+            cards:
+              - type: tile
+                entity: sensor.samduo_batterijvermogen
+                name: Battery
+                color: green
+              - type: tile
+                entity: sensor.samduo_netvermogen
+                name: Grid
+                color: red
+              - type: tile
+                entity: sensor.samduo_huisverbruik
+                name: House
+                color: blue
+          # Battery and grid power, last 3 hours. Above zero the battery is
+          # discharging / the house imports; below zero it is charging / exporting.
+          - type: custom:apexcharts-card
+            graph_span: 3h
+            update_interval: 10s
+            header:
+              show: true
+              title: Power, last 3 hours
+              show_states: false
+            show:
+              last_updated: false
+            apex_config:
+              chart:
+                height: 230
+              legend:
+                position: top
+              stroke:
+                width: 2
+                curve: stepline
+              yaxis:
+                decimalsInFloat: 0
+                forceNiceScale: true
+                title:
+                  text: W
+            series:
+              - entity: sensor.samduo_batterijvermogen
+                name: Battery (+ discharging, − charging)
+                type: area
+                color: "#4caf50"
+                opacity: 0.3
+                show:
+                  legend_value: false
+                group_by:
+                  duration: 1min
+                  func: avg
+              - entity: sensor.samduo_netvermogen
+                name: Grid (+ import, − export)
+                type: line
+                color: "#f44336"
+                show:
+                  legend_value: false
+                group_by:
+                  duration: 1min
+                  func: avg
+          # State of charge over the day.
+          - type: custom:apexcharts-card
+            graph_span: 24h
+            span:
+              start: day
+            header:
+              show: true
+              title: State of charge today
+              show_states: false
+            show:
+              last_updated: false
+            apex_config:
+              chart:
+                height: 180
+              legend:
+                show: false
+              stroke:
+                width: 2
+              yaxis:
+                min: 0
+                max: 100
+                tickAmount: 4
+                decimalsInFloat: 0
+                title:
+                  text: "%"
+            series:
+              - entity: sensor.samduo_laadpercentage
+                name: SOC
+                type: area
+                color: "#2196f3"
+                opacity: 0.2
+                extend_to: now
+          - type: entities
+            title: Energy
+            entities:
+              - entity: sensor.samduo_energie_geladen
+                name: Charged (total)
+              - entity: sensor.samduo_energie_ontladen
+                name: Discharged (total)
+              - entity: sensor.samduo_beschikbare_energie
+                name: Available now
+              - entity: sensor.samduo_energie_tot_vol
+                name: Needed to full
+              - type: conditional
+                conditions:
+                  - entity: sensor.samduo_batterijstatus
+                    state: discharging
+                row:
+                  entity: sensor.samduo_resterende_ontlaadtijd
+                  name: Remaining discharge time
+              - type: conditional
+                conditions:
+                  - entity: sensor.samduo_batterijstatus
+                    state: charging
+                row:
+                  entity: sensor.samduo_resterende_oplaadtijd
+                  name: Remaining charge time
+
+      # ── Column 2: control settings ────────────────────────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: Control
+            icon: mdi:tune
+            badges:
+              - type: entity
+                entity: binary_sensor.samduo_aansturing_actief
+                show_name: false
+              - type: entity
+                entity: sensor.samduo_vermogen_setpoint
+                show_name: false
+          - type: entities
+            title: Power limits
+            entities:
+              - entity: number.samduo_max_oplaadvermogen
+                name: Max charge power
+              - entity: number.samduo_max_ontlaadvermogen
+                name: Max discharge power
+              - entity: number.samduo_handmatig_vermogen
+                name: Manual power (manual mode)
+          - type: entities
+            title: Zero on the meter
+            entities:
+              - entity: number.samduo_ontladen_starten_bij
+                name: Start discharging at
+              - entity: number.samduo_ontlaadmarge
+                name: Discharge margin
+              - entity: number.samduo_opladen_starten_bij
+                name: Start charging at
+              - entity: number.samduo_oplaadmarge
+                name: Charge margin
+          - type: entities
+            title: State of charge
+            entities:
+              - entity: number.samduo_minimaal_laadpercentage
+                name: Minimum SOC
+              - entity: number.samduo_maximaal_laadpercentage
+                name: Maximum SOC
+              - entity: switch.samduo_soc_bescherming
+                name: SOC protection
+          - type: entities
+            title: Device
+            entities:
+              - entity: switch.samduo_noodstroomuitgang
+                name: Backup output
+              - entity: button.samduo_aansturing_vrijgeven
+                name: Release control
+              - entity: button.samduo_adviesinstellingen_overnemen
+                name: Apply recommended settings
+              - entity: binary_sensor.samduo_aansturing_geblokkeerd
+                name: Control blocked
+              - entity: binary_sensor.samduo_netvermogen_sensor
+                name: Grid power sensor
+          - type: markdown
+            title: Modes
+            content: >
+              **Standby** – battery does nothing (released). **Manual** – holds the manual power.
+              **Zero on the meter** – discharges on import, charges on export.
+              **Dynamic NOM** – charges in the cheapest hours, then NOM.
+              **Dynamic NOM (expensive only)** – charges cheap, discharges NOM only in expensive hours.
+              **Dynamic trading** – charges cheap, discharges at full power when expensive.
+              **Dynamic trading + NOM** – same, but NOM in between.
+              **Smart charge/discharge only** – one direction of NOM.
+              **Fast charge/discharge** – full power until the SOC limit.
+
+      # ── Column 3: dynamic prices ──────────────────────────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: Dynamic prices
+            icon: mdi:cash-multiple
+            badges:
+              - type: entity
+                entity: sensor.samduo_huidige_prijs
+                show_name: false
+              - type: entity
+                entity: binary_sensor.samduo_goedkope_periode
+                show_name: false
+              - type: entity
+                entity: binary_sensor.samduo_dure_periode
+                show_name: false
+          # One bar per period: green = cheap (charging), red = expensive
+          # (discharging), grey = the rest. The three series are stacked so a
+          # period never shows more than one bar.
+          - type: custom:apexcharts-card
+            graph_span: 24h
+            span:
+              start: day
+            header:
+              show: true
+              title: Prices today
+              show_states: false
+            show:
+              last_updated: false
+            apex_config:
+              chart:
+                height: 220
+                stacked: true
+              legend:
+                position: top
+              plotOptions:
+                bar:
+                  columnWidth: "85%"
+              dataLabels:
+                enabled: false
+              yaxis:
+                decimalsInFloat: 2
+                forceNiceScale: true
+              xaxis:
+                labels:
+                  datetimeFormatter:
+                    hour: "HH:mm"
+            series:
+              - entity: sensor.samduo_prijsperiodes_vandaag
+                name: Cheap
+                type: column
+                color: "#4caf50"
+                opacity: 1
+                unit: €/kWh
+                float_precision: 4
+                show:
+                  legend_value: false
+                  in_legend: true
+                data_generator: |
+                  const now = Date.now();
+                  return (entity.attributes.periods || []).map(p => {
+                    const start = new Date(p.start).getTime(), end = new Date(p.end).getTime();
+                    return [(start + end) / 2, (p.cheap) && (end > now) ? p.value : 0];
+                  });
+              - entity: sensor.samduo_prijsperiodes_vandaag
+                name: Cheap
+                type: column
+                color: "#4caf50"
+                opacity: 0.3
+                unit: €/kWh
+                float_precision: 4
+                show:
+                  legend_value: false
+                  in_legend: false
+                data_generator: |
+                  const now = Date.now();
+                  return (entity.attributes.periods || []).map(p => {
+                    const start = new Date(p.start).getTime(), end = new Date(p.end).getTime();
+                    return [(start + end) / 2, (p.cheap) && (end <= now) ? p.value : 0];
+                  });
+              - entity: sensor.samduo_prijsperiodes_vandaag
+                name: Expensive
+                type: column
+                color: "#f44336"
+                opacity: 1
+                unit: €/kWh
+                float_precision: 4
+                show:
+                  legend_value: false
+                  in_legend: true
+                data_generator: |
+                  const now = Date.now();
+                  return (entity.attributes.periods || []).map(p => {
+                    const start = new Date(p.start).getTime(), end = new Date(p.end).getTime();
+                    return [(start + end) / 2, (p.expensive && !p.cheap) && (end > now) ? p.value : 0];
+                  });
+              - entity: sensor.samduo_prijsperiodes_vandaag
+                name: Expensive
+                type: column
+                color: "#f44336"
+                opacity: 0.3
+                unit: €/kWh
+                float_precision: 4
+                show:
+                  legend_value: false
+                  in_legend: false
+                data_generator: |
+                  const now = Date.now();
+                  return (entity.attributes.periods || []).map(p => {
+                    const start = new Date(p.start).getTime(), end = new Date(p.end).getTime();
+                    return [(start + end) / 2, (p.expensive && !p.cheap) && (end <= now) ? p.value : 0];
+                  });
+              - entity: sensor.samduo_prijsperiodes_vandaag
+                name: Normal
+                type: column
+                color: "#9e9e9e"
+                opacity: 1
+                unit: €/kWh
+                float_precision: 4
+                show:
+                  legend_value: false
+                  in_legend: true
+                data_generator: |
+                  const now = Date.now();
+                  return (entity.attributes.periods || []).map(p => {
+                    const start = new Date(p.start).getTime(), end = new Date(p.end).getTime();
+                    return [(start + end) / 2, (!p.cheap && !p.expensive) && (end > now) ? p.value : 0];
+                  });
+              - entity: sensor.samduo_prijsperiodes_vandaag
+                name: Normal
+                type: column
+                color: "#9e9e9e"
+                opacity: 0.3
+                unit: €/kWh
+                float_precision: 4
+                show:
+                  legend_value: false
+                  in_legend: false
+                data_generator: |
+                  const now = Date.now();
+                  return (entity.attributes.periods || []).map(p => {
+                    const start = new Date(p.start).getTime(), end = new Date(p.end).getTime();
+                    return [(start + end) / 2, (!p.cheap && !p.expensive) && (end <= now) ? p.value : 0];
+                  });
+          - type: horizontal-stack
+            cards:
+              - type: tile
+                entity: sensor.samduo_spread
+                name: Spread
+              - type: tile
+                entity: sensor.samduo_spread_nom
+                name: Spread NOM
+          - type: markdown
+            content: >
+              {% set cheap = state_attr('sensor.samduo_prijsperiodes_vandaag', 'cheap') or [] %}
+              {% set expensive = state_attr('sensor.samduo_prijsperiodes_vandaag', 'expensive') or [] %}
+              **Cheapest today:** {{ cheap | map('regex_replace', ' - .*', '') | join(', ') if cheap else 'none' }}<br>
+              **Most expensive today:** {{ expensive | map('regex_replace', ' - .*', '') | join(', ') if expensive else 'none' }}
+          - type: entities
+            title: Today
+            entities:
+              - entity: number.samduo_goedkope_periodes_vandaag
+                name: Cheap periods
+              - entity: number.samduo_dure_periodes_vandaag
+                name: Expensive periods
+              - entity: text.samduo_handmatige_periodes_vandaag
+                name: Manual periods
+          - type: custom:apexcharts-card
+            graph_span: 24h
+            span:
+              start: day
+              offset: +1d
+            header:
+              show: true
+              title: Prices tomorrow
+              show_states: false
+            show:
+              last_updated: false
+            apex_config:
+              chart:
+                height: 220
+                stacked: true
+              legend:
+                position: top
+              plotOptions:
+                bar:
+                  columnWidth: "85%"
+              dataLabels:
+                enabled: false
+              yaxis:
+                decimalsInFloat: 2
+                forceNiceScale: true
+              xaxis:
+                labels:
+                  datetimeFormatter:
+                    hour: "HH:mm"
+            series:
+              - entity: sensor.samduo_prijsperiodes_morgen
+                name: Cheap
+                type: column
+                color: "#4caf50"
+                opacity: 1
+                unit: €/kWh
+                float_precision: 4
+                show:
+                  legend_value: false
+                  in_legend: true
+                data_generator: |
+                  const now = Date.now();
+                  return (entity.attributes.periods || []).map(p => {
+                    const start = new Date(p.start).getTime(), end = new Date(p.end).getTime();
+                    return [(start + end) / 2, (p.cheap) && (end > now) ? p.value : 0];
+                  });
+              - entity: sensor.samduo_prijsperiodes_morgen
+                name: Cheap
+                type: column
+                color: "#4caf50"
+                opacity: 0.3
+                unit: €/kWh
+                float_precision: 4
+                show:
+                  legend_value: false
+                  in_legend: false
+                data_generator: |
+                  const now = Date.now();
+                  return (entity.attributes.periods || []).map(p => {
+                    const start = new Date(p.start).getTime(), end = new Date(p.end).getTime();
+                    return [(start + end) / 2, (p.cheap) && (end <= now) ? p.value : 0];
+                  });
+              - entity: sensor.samduo_prijsperiodes_morgen
+                name: Expensive
+                type: column
+                color: "#f44336"
+                opacity: 1
+                unit: €/kWh
+                float_precision: 4
+                show:
+                  legend_value: false
+                  in_legend: true
+                data_generator: |
+                  const now = Date.now();
+                  return (entity.attributes.periods || []).map(p => {
+                    const start = new Date(p.start).getTime(), end = new Date(p.end).getTime();
+                    return [(start + end) / 2, (p.expensive && !p.cheap) && (end > now) ? p.value : 0];
+                  });
+              - entity: sensor.samduo_prijsperiodes_morgen
+                name: Expensive
+                type: column
+                color: "#f44336"
+                opacity: 0.3
+                unit: €/kWh
+                float_precision: 4
+                show:
+                  legend_value: false
+                  in_legend: false
+                data_generator: |
+                  const now = Date.now();
+                  return (entity.attributes.periods || []).map(p => {
+                    const start = new Date(p.start).getTime(), end = new Date(p.end).getTime();
+                    return [(start + end) / 2, (p.expensive && !p.cheap) && (end <= now) ? p.value : 0];
+                  });
+              - entity: sensor.samduo_prijsperiodes_morgen
+                name: Normal
+                type: column
+                color: "#9e9e9e"
+                opacity: 1
+                unit: €/kWh
+                float_precision: 4
+                show:
+                  legend_value: false
+                  in_legend: true
+                data_generator: |
+                  const now = Date.now();
+                  return (entity.attributes.periods || []).map(p => {
+                    const start = new Date(p.start).getTime(), end = new Date(p.end).getTime();
+                    return [(start + end) / 2, (!p.cheap && !p.expensive) && (end > now) ? p.value : 0];
+                  });
+              - entity: sensor.samduo_prijsperiodes_morgen
+                name: Normal
+                type: column
+                color: "#9e9e9e"
+                opacity: 0.3
+                unit: €/kWh
+                float_precision: 4
+                show:
+                  legend_value: false
+                  in_legend: false
+                data_generator: |
+                  const now = Date.now();
+                  return (entity.attributes.periods || []).map(p => {
+                    const start = new Date(p.start).getTime(), end = new Date(p.end).getTime();
+                    return [(start + end) / 2, (!p.cheap && !p.expensive) && (end <= now) ? p.value : 0];
+                  });
+          - type: horizontal-stack
+            cards:
+              - type: tile
+                entity: sensor.samduo_spread_morgen
+                name: Spread
+              - type: tile
+                entity: sensor.samduo_spread_nom_morgen
+                name: Spread NOM
+          - type: markdown
+            content: >
+              {% set cheap = state_attr('sensor.samduo_prijsperiodes_morgen', 'cheap') or [] %}
+              {% set expensive = state_attr('sensor.samduo_prijsperiodes_morgen', 'expensive') or [] %}
+              **Cheapest tomorrow:** {{ cheap | map('regex_replace', ' - .*', '') | join(', ') if cheap else 'not yet known' }}<br>
+              **Most expensive tomorrow:** {{ expensive | map('regex_replace', ' - .*', '') | join(', ') if expensive else 'not yet known' }}
+          - type: entities
+            title: Tomorrow and settings
+            entities:
+              - entity: number.samduo_goedkope_periodes_morgen
+                name: Cheap periods
+              - entity: number.samduo_dure_periodes_morgen
+                name: Expensive periods
+              - entity: text.samduo_handmatige_periodes_morgen
+                name: Manual periods
+              - entity: number.samduo_minimale_spread
+                name: Minimum spread
+              - entity: number.samduo_exportcorrectie
+                name: Export correction
+              - entity: switch.samduo_kwartierperiodes
+                name: 15-minute periods
+
+  - title: Health
+    path: health
+    icon: mdi:battery-heart-variant
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Battery health
+            icon: mdi:battery-heart-variant
+          - type: entities
+            entities:
+              - entity: sensor.samduo_batterijgezondheid_soh
+                name: State of health
+              - entity: sensor.samduo_batterijspanning
+                name: Battery voltage
+              - entity: sensor.samduo_omvormertemperatuur_1
+                name: Inverter temperature 1
+              - entity: sensor.samduo_omvormertemperatuur_2
+                name: Inverter temperature 2
+              - entity: sensor.samduo_omvormerstatus
+                name: Inverter status
+              - entity: sensor.samduo_foutcode
+                name: Error code
+          - type: history-graph
+            title: Temperatures (24 h)
+            hours_to_show: 24
+            entities:
+              - entity: sensor.samduo_omvormertemperatuur_1
+                name: Inverter 1
+              - entity: sensor.samduo_omvormertemperatuur_2
+                name: Inverter 2
+      - type: grid
+        cards:
+          - type: heading
+            heading: Grid and control
+            icon: mdi:transmission-tower
+          - type: entities
+            entities:
+              - entity: sensor.samduo_netspanning
+                name: Grid voltage
+              - entity: sensor.samduo_netfrequentie
+                name: Grid frequency
+              - entity: sensor.samduo_noodstroomspanning
+                name: Off-grid voltage
+              - entity: sensor.samduo_noodstroomvermogen
+                name: Backup power
+              - entity: sensor.samduo_resterende_aansturingstijd
+                name: Control time remaining
+              - entity: binary_sensor.samduo_dynamisch_laden
+                name: Dynamic charging
+              - entity: binary_sensor.samduo_dynamisch_ontladen
+                name: Dynamic discharging
+          - type: history-graph
+            title: Mode and strategy (24 h)
+            hours_to_show: 24
+            entities:
+              - entity: select.samduo_modus
+                name: Mode
+              - entity: sensor.samduo_strategie
+                name: Strategy

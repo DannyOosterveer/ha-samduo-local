@@ -41,6 +41,10 @@ class Settings:
     max_soc: float = 100
     min_spread: float = 25
     soc_protection: bool = True
+    # Fraction of the meter error corrected per poll while balancing.
+    gain: float = 1.0
+    # Seconds between stopping one direction and starting the other.
+    direction_dwell: float = DIRECTION_DWELL_S
 
 
 @dataclass(frozen=True)
@@ -50,6 +54,12 @@ class Readings:
     grid_power: float | None = None
     grid_available: bool = False
     daytime: bool = False
+    # The grid sensor has reported since the last setpoint was written;
+    # while it has not, balancing holds the current setpoint instead of
+    # correcting on a reading that predates the battery's reaction.
+    grid_fresh: bool = True
+    # The setpoint currently held on the device (None: nothing held).
+    commanded: int | None = None
 
 
 @dataclass(frozen=True)
@@ -189,6 +199,11 @@ class StrategyEngine:
         grid = readings.grid_power
         # What the meter would read with the battery idle.
         house = grid + battery
+        # Balancing: move the setpoint by a fraction of the meter error.
+        # The error is the grid reading minus its target (-margin), so
+        # at gain 1 the result equals the classic house + margin.
+        discharge_target = battery + settings.gain * (grid + settings.discharge_margin)
+        charge_target = -(battery + settings.gain * (grid + settings.charge_margin))
 
         # SOC protection: top the battery up to its minimum from the grid,
         # in daylight or whenever the house is exporting anyway.
@@ -196,26 +211,30 @@ class StrategyEngine:
             return self._go(-int(settings.max_charge_power), now, "soc_protection")
 
         if self._direction > 0 and battery > -IDLE_BAND_W:
-            # Discharging: balance to the margin at 100 % of the demand.
+            # Discharging: balance towards the margin.
             if not discharge_allowed or soc <= settings.min_soc:
                 return self._stop(now, "soc_min_reached" if soc <= settings.min_soc else "discharge_not_allowed")
-            target = _clamp(house + settings.discharge_margin, 0, settings.max_discharge_power)
+            if not readings.grid_fresh and readings.commanded:
+                return Decision(readings.commanded, "discharging_nom")
+            target = _clamp(discharge_target, 0, settings.max_discharge_power)
             if target <= 0:
                 return self._stop(now, "waiting")
             return self._go(int(round(target)), now, "discharging_nom")
 
         if self._direction < 0 and battery < IDLE_BAND_W:
-            # Charging: absorb the surplus minus the margin at 100 %.
+            # Charging: absorb the surplus minus the margin.
             if not charge_allowed or soc >= settings.max_soc:
                 return self._stop(now, "soc_max_reached" if soc >= settings.max_soc else "charge_not_allowed")
-            target = _clamp(-house - settings.charge_margin, 0, settings.max_charge_power)
+            if not readings.grid_fresh and readings.commanded:
+                return Decision(readings.commanded, "charging_nom")
+            target = _clamp(charge_target, 0, settings.max_charge_power)
             if target <= 0:
                 return self._stop(now, "waiting")
             return self._go(-int(round(target)), now, "charging_nom")
 
         # Idle: start only beyond the thresholds, after the dwell time, at
         # 75 % of the demand so the first step does not overshoot.
-        if now - self._last_stop < DIRECTION_DWELL_S:
+        if now - self._last_stop < settings.direction_dwell:
             return Decision(0, "waiting")
         if discharge_allowed and grid > settings.discharge_start and soc > settings.min_soc:
             target = _clamp((house + settings.discharge_margin) * START_FACTOR, 0, settings.max_discharge_power)

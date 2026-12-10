@@ -34,6 +34,7 @@ async def async_setup_entry(
 
 
 class SamduoManualPeriodsText(SamduoEntity, TextEntity, RestoreEntity):
+    platform_domain = "text"
     _attr_entity_category = EntityCategory.CONFIG
     _attr_icon = "mdi:calendar-clock"
     _attr_native_max = 255

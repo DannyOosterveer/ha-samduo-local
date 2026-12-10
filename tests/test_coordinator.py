@@ -69,8 +69,17 @@ async def test_zero_on_meter_follows_the_grid_sensor(hass: HomeAssistant, setup_
     assert hass.states.get("sensor.samduo_strategy").state == "discharging_nom"
     assert float(hass.states.get("sensor.samduo_house_consumption").state) == 400
 
+    # Balancing corrects half the meter error per poll (control gain 0.5):
+    # 304 + 0.5 * (96 + 5) = 354.5, rounded half to even.
     client.get_device_data.return_value = {**MOCK_DEVICE_DATA, "battery_power": 304}
     hass.states.async_set(GRID_SENSOR, "96", {"device_class": "power"})
+    await coordinator.async_refresh()
+    client.set_power_control.assert_awaited_with(354, 90)
+
+    # Gain 1 is the classic "balance at 100 %": 354 + (46 + 5) = 405.
+    await set_number(hass, "number.samduo_control_gain", 1)
+    client.get_device_data.return_value = {**MOCK_DEVICE_DATA, "battery_power": 354}
+    hass.states.async_set(GRID_SENSOR, "46", {"device_class": "power"})
     await coordinator.async_refresh()
     client.set_power_control.assert_awaited_with(405, 90)
 
@@ -80,6 +89,34 @@ async def test_zero_on_meter_follows_the_grid_sensor(hass: HomeAssistant, setup_
     hass.states.async_set(GRID_SENSOR, "-3", {"device_class": "power"})
     await coordinator.async_refresh()
     assert client.set_power_control.await_count == await_count
+
+
+async def test_balancing_waits_for_a_meter_reading_after_the_write(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, freezer
+) -> None:
+    """A grid reading older than the last setpoint write must not be acted on:
+    it still shows the situation before the battery reacted."""
+    coordinator = setup_integration.runtime_data
+    client = coordinator.client
+    await select_mode(hass, "zero_on_meter")
+    hass.states.async_set(GRID_SENSOR, "400", {"device_class": "power"})
+    freezer.tick(1)
+    await coordinator.async_refresh()
+    client.set_power_control.assert_awaited_with(304, 90)
+    await_count = client.set_power_control.await_count
+
+    # The battery now delivers 304 W but the meter has not reported since.
+    client.get_device_data.return_value = {**MOCK_DEVICE_DATA, "battery_power": 304}
+    freezer.tick(5)
+    await coordinator.async_refresh()
+    assert client.set_power_control.await_count == await_count
+    assert hass.states.get("sensor.samduo_strategy").state == "discharging_nom"
+
+    # A new report after the write is used again.
+    hass.states.async_set(GRID_SENSOR, "96", {"device_class": "power"})
+    freezer.tick(1)
+    await coordinator.async_refresh()
+    client.set_power_control.assert_awaited_with(354, 90)
 
 
 async def test_grid_sensor_unavailable_stops_the_battery(

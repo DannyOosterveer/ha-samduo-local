@@ -100,6 +100,8 @@ SETTING_SOC_PROTECTION = "soc_protection"
 SETTING_QUARTER_HOUR_PERIODS = "quarter_hour_periods"
 SETTING_MANUAL_PERIODS = "manual_periods"
 SETTING_MANUAL_PERIODS_TOMORROW = "manual_periods_tomorrow"
+SETTING_CONTROL_GAIN = "control_gain"
+SETTING_DIRECTION_DWELL = "direction_dwell"
 
 # Number of cheap and expensive periods per day: 3 with hourly prices, 12 with
 # quarter-hourly ones (the same three hours). Switching the period length
@@ -130,6 +132,8 @@ RECOMMENDED_SETTINGS: dict[str, float | bool | str] = {
     SETTING_SOC_PROTECTION: True,
     SETTING_MANUAL_PERIODS: "",
     SETTING_MANUAL_PERIODS_TOMORROW: "",
+    SETTING_CONTROL_GAIN: 0.5,
+    SETTING_DIRECTION_DWELL: 10,
 }
 
 DEFAULT_SETTINGS: dict[str, float | bool | str] = {
@@ -182,11 +186,13 @@ PRICE_MODES = frozenset(
 # ── Engine tuning ────────────────────────────────────────────────────────────
 # Battery power within this band counts as idle (meter noise).
 IDLE_BAND_W = 30
-# First step towards a new target takes 75 % of the demand, then balancing
-# runs at 100 % - the same two-stage approach that keeps the P1 reading
-# from overshooting.
+# First step towards a new target takes 75 % of the demand. From then on
+# every poll corrects the setpoint by the *Control gain* times the meter
+# error (see the control_gain setting): 1.0 is the classic "balance at
+# 100 %", lower values damp the oscillation a lagging P1 reading causes.
 START_FACTOR = 0.75
-# Minimum time a direction must be held before the opposite one may start.
+# Default minimum time between stopping and starting the opposite
+# direction (the direction_dwell setting).
 DIRECTION_DWELL_S = 10
 # A grid sensor that has not reported for this long is treated as gone and
 # the NOM modes stop the battery instead of steering blind.

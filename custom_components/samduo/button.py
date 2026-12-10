@@ -20,6 +20,7 @@ async def async_setup_entry(
 
 
 class SamduoReleaseControlButton(SamduoEntity, ButtonEntity):
+    platform_domain = "button"
     """Hand the battery back to its own logic and put the mode on standby."""
 
     _attr_icon = "mdi:lock-open-variant"
@@ -34,6 +35,7 @@ class SamduoReleaseControlButton(SamduoEntity, ButtonEntity):
 
 
 class SamduoRecommendedSettingsButton(SamduoEntity, ButtonEntity):
+    platform_domain = "button"
     _attr_icon = "mdi:hand-pointer"
     _attr_entity_category = EntityCategory.CONFIG
 

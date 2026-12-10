@@ -42,8 +42,8 @@ async def test_setup_creates_device_and_entities(hass: HomeAssistant, setup_inte
 
     registry = er.async_get(hass)
     entities = er.async_entries_for_config_entry(registry, entry.entry_id)
-    # 16 telemetry + 15 strategy sensors, 7 binary sensors, 1 select, 15 numbers, 3 switches, 2 texts, 2 buttons
-    assert len(entities) == 16 + 15 + 7 + 1 + 15 + 3 + 2 + 2
+    # 16 telemetry + 15 strategy sensors, 7 binary sensors, 1 select, 17 numbers, 3 switches, 2 texts, 2 buttons
+    assert len(entities) == 16 + 15 + 7 + 1 + 17 + 3 + 2 + 2
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
@@ -66,3 +66,17 @@ async def test_entities_unavailable_after_sustained_failure(
     assert hass.states.get("sensor.samduo_battery_soc").state == "45.0"  # still serving the last good frame
     await coordinator.async_refresh()
     assert hass.states.get("sensor.samduo_battery_soc").state == "unavailable"
+
+
+async def test_entity_ids_are_english_in_every_language(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_client
+) -> None:
+    """A Dutch Home Assistant would otherwise create sensor.samduo_laadpercentage,
+    and the shipped dashboard and the docs would not match (issue #3)."""
+    hass.config.language = "nl"
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    state = hass.states.get("sensor.samduo_battery_soc")
+    assert state is not None
+    assert state.name == "Samduo Laadpercentage"  # the friendly name does follow the language
+    assert hass.states.get("number.samduo_start_charging_at") is not None

@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 from custom_components.samduo.const import DIRECTION_DWELL_S, Mode
-from custom_components.samduo.strategy import Prices, Readings, Settings, StrategyEngine
+from custom_components.samduo.strategy import Decision, Prices, Readings, Settings, StrategyEngine
 
 S = Settings()
 NO_PRICES = Prices()
@@ -208,3 +208,54 @@ def test_trading_recharges_every_cheap_period(engine: StrategyEngine) -> None:
     assert engine.recently_charged
     # Next cheap block, SOC only slightly lower: trading charges again.
     assert engine.evaluate(Mode.DYNAMIC_TRADING, S, readings(0, soc=98), CHEAP, 2).state == "dynamic_charging"
+
+
+def test_gain_damps_a_lagging_meter(engine: StrategyEngine) -> None:
+    """With a meter that lags one poll, gain 1 oscillates for ever and a lower
+    gain settles. This is the pattern reported in issue #2."""
+
+    def simulate(gain: float) -> list[int]:
+        eng = StrategyEngine()
+        settings = Settings(gain=gain)
+        house, delay = 600.0, 1
+        battery_history = [0.0] * (delay + 1)
+        commanded = 0
+        out = []
+        for tick in range(40):
+            grid = house - battery_history[-1 - delay]  # the meter is one poll behind
+            decision = eng.evaluate(
+                Mode.ZERO_ON_METER,
+                settings,
+                Readings(
+                    soc=50, battery_power=battery_history[-1], grid_power=grid, grid_available=True, commanded=commanded
+                ),
+                Prices(),
+                now=float(tick * 5 + 100),
+            )
+            commanded = decision.setpoint or 0
+            battery_history.append(float(commanded))
+            out.append(commanded)
+        return out
+
+    undamped = simulate(1.0)
+    assert max(undamped[30:]) - min(undamped[30:]) > 200  # still swinging
+    damped = simulate(0.5)
+    assert all(abs(value - 605) < 30 for value in damped[25:])
+
+
+def test_balancing_holds_until_the_meter_reports_after_the_write(engine: StrategyEngine) -> None:
+    settings = Settings()
+    engine.evaluate(Mode.ZERO_ON_METER, settings, readings(400), Prices(), now=100)
+    stale = Readings(soc=50, battery_power=304, grid_power=400, grid_available=True, grid_fresh=False, commanded=304)
+    decision = engine.evaluate(Mode.ZERO_ON_METER, settings, stale, Prices(), now=105)
+    assert decision == Decision(304, "discharging_nom")
+    fresh = Readings(soc=50, battery_power=304, grid_power=96, grid_available=True, commanded=304)
+    assert engine.evaluate(Mode.ZERO_ON_METER, settings, fresh, Prices(), now=110).setpoint == 405
+
+
+def test_direction_dwell_is_a_setting(engine: StrategyEngine) -> None:
+    settings = Settings(direction_dwell=120)
+    engine.evaluate(Mode.ZERO_ON_METER, settings, readings(400), Prices(), now=100)
+    engine.evaluate(Mode.ZERO_ON_METER, settings, readings(-500, battery=300), Prices(), now=105)
+    assert engine.evaluate(Mode.ZERO_ON_METER, settings, readings(-500), Prices(), now=200).state == "waiting"
+    assert engine.evaluate(Mode.ZERO_ON_METER, settings, readings(-500), Prices(), now=230).state == "charging_nom"

@@ -29,6 +29,7 @@ async def async_setup_entry(
 
 
 class SamduoBackupSwitch(SamduoEntity, SwitchEntity):
+    platform_domain = "switch"
     """The off-grid (EPS) output, via 22013. State comes from the regular
     22600 poll; the write's own echo reports the previous value."""
 
@@ -53,6 +54,7 @@ class SamduoBackupSwitch(SamduoEntity, SwitchEntity):
 
 
 class SamduoSettingSwitch(SamduoEntity, SwitchEntity, RestoreEntity):
+    platform_domain = "switch"
     _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, coordinator: SamduoCoordinator, key: str, icon: str) -> None:
